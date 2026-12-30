@@ -12,7 +12,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 swiftc -O -target "$TARGET" \
 	-o "$APP/Contents/MacOS/RAMPressureMonitor" \
-	Sources/Metrics.swift Sources/main.swift
+	Sources/Metrics.swift Sources/Temperature.swift Sources/main.swift
 
 cp Info.plist "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP"

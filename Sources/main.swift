@@ -50,7 +50,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return f
     }()
 
+    private let temperatureReader = TemperatureReader()
+    private var degrees: Int?
+    private var thermalState = ProcessInfo.processInfo.thermalState
+
+    private var temperatureText: String {
+        degrees.map { "\($0)°C" } ?? "—°C"
+    }
+
+    private var thermalStatus: (color: NSColor, title: String) {
+        switch thermalState {
+        case .nominal: return (.systemGreen, "Normal")
+        case .fair: return (.systemOrange, "Elevada")
+        case .serious: return (.systemRed, "Alta · Reduce la carga si persiste")
+        case .critical: return (.systemPurple, "Crítica · Deja enfriar el Mac")
+        @unknown default: return (.secondaryLabelColor, "Estado desconocido")
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem.autosaveName = "Metrics"
         statusItem.button?.imagePosition = .noImage
         let menu = NSMenu()
         menu.delegate = self
@@ -75,6 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func tick(forceDisk: Bool = false) {
+        degrees = temperatureReader.hottestCore()
+        thermalState = ProcessInfo.processInfo.thermalState
         memory = MemoryReader.read()
         if let sample = cpuReader.read() { cpu = sample }
         disk = diskReader.read(force: forceDisk)
@@ -101,6 +122,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             text.append(label("--%"))
         }
+        text.append(label("  "))
+        text.append(NSAttributedString(string: temperatureText, attributes: [
+            .font: barLabelFont, .foregroundColor: thermalStatus.color
+        ]))
+        button.toolTip = "CPU · \(temperatureText) · \(thermalStatus.title)"
         text.append(label("  SSD "))
         if let disk {
             let level = diskLevel.update(disk.usedFraction)
@@ -179,6 +205,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(header("Procesador"))
             menu.addItem(detail("Uso \(percent(cpu.total).trimmingCharacters(in: .whitespaces)) · Usuario \(percent(cpu.user).trimmingCharacters(in: .whitespaces)) · Sistema \(percent(cpu.system).trimmingCharacters(in: .whitespaces))"))
         }
+        menu.addItem(.separator())
+        menu.addItem(header("Temperatura · \(temperatureText)"))
+        menu.addItem(detail(degrees == nil ? "Sensor de CPU no disponible" : "Núcleo más caliente de la CPU"))
+        menu.addItem(detail("Estado térmico de macOS · \(thermalStatus.title)"))
         if let disk {
             menu.addItem(.separator())
             menu.addItem(header("Disco"))
